@@ -3,138 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://sdk.appwrite.io; style-src 'self'; connect-src https://nyc.cloud.appwrite.io; img-src 'self'; form-action 'self'; base-uri 'none'; upgrade-insecure-requests;">
     <title>Registro - Unexum</title>
-    <script src="https://cdn.jsdelivr.net/npm/appwrite@14.0.1"></script>
-    <style>
-        body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
-        input { width: 100%; padding: 10px; margin-bottom: 10px; box-sizing: border-box; }
-        button { width: 100%; padding: 10px; background-color: #0056b3; color: white; border: none; cursor: pointer; margin-bottom: 10px; }
-        button:disabled { background-color: #ccc; }
-        .toggle-link { color: #0056b3; text-decoration: underline; cursor: pointer; text-align: center; display: block; font-size: 14px; }
-        .mensaje { font-weight: bold; margin-top: 10px; text-align: center; }
-    </style>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="https://sdk.appwrite.io/web/30.1.0/sdk.min.js" integrity="sha384-XeKlo1wFOoPM+Hms5z4ENap5ZIhIxbveAPWpHN6A51ef4NWwd9TiI9Xsr6WCDAR1" crossorigin="anonymous" defer></script>
+    <script src="./app.js" defer></script>
 </head>
 <body>
+    <!-- 0. Protección anti-Clickjacking si la página es incrustada en un iframe -->
+    <div id="pantalla-bloqueo-frame" class="centrado oculto" hidden>
+        <h2>Acceso restringido</h2>
+        <p class="subtitulo">Por seguridad, esta página no puede mostrarse dentro de otro sitio.</p>
+        <a class="enlace-directo" href="https://registro-unexum.salobarrera.dev/" target="_top" rel="noopener noreferrer">Abrir registro de Unexum directamente</a>
+    </div>
 
     <!-- 1. Formulario de Registro Principal -->
-    <div id="pantalla-registro">
-        <h2>Crear cuenta en Unexum</h2>
-        <form id="form-registro">
-            <input type="text" id="reg-nombre" placeholder="Nombre de usuario" required>
-            <input type="email" id="reg-email" placeholder="Correo electrónico" required>
-            <input type="password" id="reg-password" placeholder="Contraseña (mínimo 8 caracteres)" required minlength="8">
-            <button type="submit" id="btn-registro">Registrarse</button>
-        </form>
-        <p id="msg-registro" class="mensaje"></p>
-        <span class="toggle-link" onclick="cambiarPantalla('pantalla-reenvio')">Ya tengo cuenta pero no me llegó el correo</span>
-    </div>
+    <main id="contenedor-principal">
+        <div id="pantalla-registro">
+            <h2>Crear cuenta en Unexum</h2>
+            <form id="form-registro" method="post">
+                <input type="text" id="reg-nombre" name="username" placeholder="Nombre de usuario" autocomplete="username" maxlength="128" required>
+                <input type="email" id="reg-email" name="email" placeholder="Correo electrónico" autocomplete="email" inputmode="email" maxlength="254" required>
+                <input type="password" id="reg-password" name="new-password" placeholder="Contraseña (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" maxlength="256" required>
+                <p class="ayuda-password">Recomendación: usa al menos 12 caracteres y evita contraseñas reutilizadas.</p>
+                <button type="submit" id="btn-registro">Registrarse</button>
+            </form>
+            <p id="msg-registro" class="mensaje" role="status" aria-live="polite"></p>
+            <button type="button" id="btn-ir-reenvio" class="toggle-link">Ya tengo cuenta pero no me llegó el correo</button>
+        </div>
 
-    <!-- 2. Formulario de Reenvío (Para usuarios atascados) -->
-    <div id="pantalla-reenvio" style="display: none;">
-        <h2>Reenviar Verificación</h2>
-        <p style="font-size: 14px; color: #555;">Inicia sesión para generar un nuevo enlace.</p>
-        <form id="form-reenvio">
-            <input type="email" id="ren-email" placeholder="Correo electrónico" required>
-            <input type="password" id="ren-password" placeholder="Contraseña" required>
-            <button type="submit" id="btn-reenvio">Enviar nuevo correo</button>
-        </form>
-        <p id="msg-reenvio" class="mensaje"></p>
-        <span class="toggle-link" onclick="cambiarPantalla('pantalla-registro')">Volver al registro</span>
-    </div>
+        <!-- 2. Formulario de Reenvío (Para usuarios atascados) -->
+        <div id="pantalla-reenvio" class="oculto" hidden>
+            <h2>Reenviar Verificación</h2>
+            <p class="subtitulo">Inicia sesión para generar un nuevo enlace.</p>
+            <form id="form-reenvio" method="post">
+                <input type="email" id="ren-email" name="email" placeholder="Correo electrónico" autocomplete="email" inputmode="email" maxlength="254" required>
+                <input type="password" id="ren-password" name="current-password" placeholder="Contraseña" autocomplete="current-password" maxlength="256" required>
+                <button type="submit" id="btn-reenvio">Enviar nuevo correo</button>
+            </form>
+            <p id="msg-reenvio" class="mensaje" role="status" aria-live="polite"></p>
+            <button type="button" id="btn-volver-registro" class="toggle-link">Volver al registro</button>
+        </div>
 
-    <!-- 3. Pantalla de Procesamiento de Verificación -->
-    <div id="pantalla-verificacion" style="display: none; text-align: center;">
-        <h2 id="titulo-verificacion">Procesando...</h2>
-        <p id="msg-verificacion">Conectando con el servidor.</p>
-        <span id="btn-fallo-verificacion" class="toggle-link" style="display: none;" onclick="cambiarPantalla('pantalla-reenvio')">Generar un nuevo enlace</span>
-    </div>
-
-    <script>
-        // CONFIGURACIÓN ESTRICTA
-        const PROJECT_ID = '6aab4b390038ed01d8cb'; 
-        const URL_RETORNO = 'https://salobarreradev.github.io/registro-unexum/index.html'; 
-        
-        const { Client, Account, ID } = Appwrite;
-        // Endpoint actualizado al clúster asignado (NYC)
-        const client = new Client().setEndpoint('https://nyc.cloud.appwrite.io/v1').setProject(PROJECT_ID);
-        const account = new Account(client);
-
-        // Control de interfaz
-        function cambiarPantalla(idActiva) {
-            document.getElementById('pantalla-registro').style.display = 'none';
-            document.getElementById('pantalla-reenvio').style.display = 'none';
-            document.getElementById('pantalla-verificacion').style.display = 'none';
-            document.getElementById(idActiva).style.display = 'block';
-        }
-
-        // Lógica de Enrutamiento (Interceptar URL de Appwrite)
-        const urlParams = new URLSearchParams(window.location.search);
-        const userId = urlParams.get('userId');
-        const secret = urlParams.get('secret');
-
-        if (userId && secret) {
-            cambiarPantalla('pantalla-verificacion');
-            
-            account.updateVerification(userId, secret)
-                .then(() => {
-                    document.getElementById('titulo-verificacion').innerText = "¡Cuenta Verificada!";
-                    document.getElementById('msg-verificacion').innerText = "Ya puedes cerrar el navegador e iniciar sesión en la aplicación Unexum.";
-                })
-                .catch(error => {
-                    document.getElementById('titulo-verificacion').innerText = "Fallo de Verificación";
-                    document.getElementById('msg-verificacion').innerText = "Error: " + error.message + ". Es probable que el enlace ya haya sido utilizado o caducado.";
-                    document.getElementById('btn-fallo-verificacion').style.display = 'block';
-                });
-        }
-
-        // Evento: Registro
-        document.getElementById('form-registro').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const btn = document.getElementById('btn-registro');
-            const msg = document.getElementById('msg-registro');
-            btn.disabled = true; msg.innerText = "Creando cuenta...";
-
-            const email = document.getElementById('reg-email').value;
-            const password = document.getElementById('reg-password').value;
-            const nombre = document.getElementById('reg-nombre').value;
-
-            try {
-                await account.create(ID.unique(), email, password, nombre);
-                await account.createEmailPasswordSession(email, password);
-                await account.createVerification(URL_RETORNO);
-                msg.innerText = "Éxito. Revisa tu bandeja de entrada (y la carpeta Spam).";
-                msg.style.color = "green";
-            } catch (error) {
-                msg.innerText = "Error: " + error.message;
-                msg.style.color = "red";
-                btn.disabled = false;
-            }
-        });
-
-        // Evento: Reenviar Correo
-        document.getElementById('form-reenvio').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const btn = document.getElementById('btn-reenvio');
-            const msg = document.getElementById('msg-reenvio');
-            btn.disabled = true; msg.innerText = "Autenticando...";
-
-            const email = document.getElementById('ren-email').value;
-            const password = document.getElementById('ren-password').value;
-
-            try {
-                try { await account.deleteSession('current'); } catch(e) {} 
-                
-                await account.createEmailPasswordSession(email, password);
-                msg.innerText = "Generando enlace...";
-                await account.createVerification(URL_RETORNO);
-                msg.innerText = "Nuevo correo enviado. Revisa tu bandeja.";
-                msg.style.color = "green";
-            } catch (error) {
-                msg.innerText = "Error: " + error.message;
-                msg.style.color = "red";
-                btn.disabled = false;
-            }
-        });
-    </script>
+        <!-- 3. Pantalla de Procesamiento de Verificación -->
+        <div id="pantalla-verificacion" class="centrado oculto" hidden>
+            <h2 id="titulo-verificacion">Procesando...</h2>
+            <p id="msg-verificacion" role="status" aria-live="polite">Conectando con el servidor.</p>
+            <button type="button" id="btn-fallo-verificacion" class="toggle-link oculto" hidden>Generar un nuevo enlace</button>
+        </div>
+    </main>
 </body>
 </html>
